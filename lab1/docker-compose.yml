@@ -1,0 +1,62 @@
+services:
+  nextcloud:
+    image: nextcloud:29.0.6
+    container_name: nextcloud
+    ports: ['127.0.0.1:8080:80']
+    volumes: ['nc-data:/var/www/html/data']
+    environment:
+      SQLITE_DATABASE: owncloud
+      NEXTCLOUD_ADMIN_USER: admin
+      NEXTCLOUD_ADMIN_PASSWORD: ${NC_PASSWORD}
+      NEXTCLOUD_TRUSTED_DOMAINS: 'localhost nextcloud localhost:38080'
+  loki:
+    image: grafana/loki:2.9.0
+    container_name: loki
+    ports: ['127.0.0.1:3100:3100']
+    command: -config.file=/etc/loki/local-config.yaml
+  promtail:
+    image: grafana/promtail:2.9.0
+    container_name: promtail
+    volumes: ['nc-data:/opt/nc_data:ro', './promtail_config.yml:/etc/promtail/config.yml:ro']
+    command: -config.file=/etc/promtail/config.yml
+    depends_on: [loki]
+  grafana:
+    image: grafana/grafana:11.6.10
+    container_name: grafana
+    ports: ['127.0.0.1:3000:3000']
+    environment:
+      GF_INSTALL_PLUGINS: alexanderzobnin-zabbix-app 6.13.0
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
+    volumes: ['grafana116-data:/var/lib/grafana']
+  postgres-zabbix:
+    image: postgres:15
+    container_name: postgres-zabbix
+    environment:
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: zabbix
+    volumes: ['zabbix-db:/var/lib/postgresql/data']
+  zabbix-server:
+    image: zabbix/zabbix-server-pgsql:ubuntu-6.4-latest
+    container_name: zabbix-back
+    depends_on: [postgres-zabbix]
+    environment:
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: zabbix
+      DB_SERVER_HOST: postgres-zabbix
+  zabbix-web:
+    image: zabbix/zabbix-web-nginx-pgsql:ubuntu-6.4-latest
+    container_name: zabbix-front
+    ports: ['127.0.0.1:8082:8080']
+    depends_on: [postgres-zabbix, zabbix-server]
+    environment:
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: zabbix
+      DB_SERVER_HOST: postgres-zabbix
+      ZBX_SERVER_HOST: zabbix-back
+volumes:
+  nc-data:
+  zabbix-db:
+  grafana116-data:

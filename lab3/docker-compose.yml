@@ -1,0 +1,61 @@
+version: '3.8'
+services:
+  pg-master:
+    build: .
+    image: aks3-k3339:4.1.5
+    restart: unless-stopped
+    hostname: pg-master
+    environment:
+      PATRONI_SUPERUSER_PASSWORD: ${PG_ADMIN_PASSWORD:?Set PG_ADMIN_PASSWORD in .env}
+      PATRONI_REPLICATION_PASSWORD: ${PG_REPL_PASSWORD:?Set PG_REPL_PASSWORD in .env}
+    expose:
+      - 8008
+    ports:
+      - "127.0.0.1:25433:5432"
+    volumes:
+      - pg-master:/var/lib/postgresql/data
+    command: patroni /postgres0.yml
+    depends_on:
+      - zoo
+
+  pg-slave:
+    image: aks3-k3339:4.1.5
+    restart: unless-stopped
+    hostname: pg-slave
+    expose:
+      - 8008
+    ports:
+      - "127.0.0.1:25434:5432"
+    volumes:
+      - pg-slave:/var/lib/postgresql/data
+    environment:
+      PATRONI_SUPERUSER_PASSWORD: ${PG_ADMIN_PASSWORD:?Set PG_ADMIN_PASSWORD in .env}
+      PATRONI_REPLICATION_PASSWORD: ${PG_REPL_PASSWORD:?Set PG_REPL_PASSWORD in .env}
+    command: patroni /postgres1.yml
+    depends_on:
+      - zoo
+
+  zoo:
+    image: confluentinc/cp-zookeeper:7.7.1
+    restart: unless-stopped
+    hostname: zoo
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+
+  haproxy:
+    image: haproxy:3.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:25432:5432"
+      - "127.0.0.1:27000:7000"
+    depends_on:
+      - pg-master
+      - pg-slave
+      - zoo
+    volumes:
+      - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+
+volumes:
+  pg-master:
+  pg-slave:

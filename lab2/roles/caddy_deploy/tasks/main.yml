@@ -1,0 +1,55 @@
+---
+- name: Установить Caddy из репозитория Caddy
+  ansible.builtin.apt:
+    name: caddy
+    state: present
+    policy_rc_d: 101
+    cache_valid_time: 3600
+- name: Создать каталоги сайта и журнала
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: '0755'
+    owner: "{{ 'caddy' if item == (log_file | dirname) else 'root' }}"
+  loop:
+    - "{{ site_root }}"
+    - "{{ log_file | dirname }}"
+- name: Подготовить журнал до проверки конфигурации
+  ansible.builtin.file:
+    path: "{{ log_file }}"
+    state: touch
+    owner: caddy
+    group: caddy
+    mode: '0600'
+    modification_time: preserve
+    access_time: preserve
+- name: Разместить свою страницу
+  ansible.builtin.copy:
+    src: index.html
+    dest: "{{ site_root }}/index.html"
+    mode: '0644'
+- name: Сформировать и проверить Caddyfile
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: /etc/caddy/Caddyfile
+    mode: '0644'
+    validate: caddy validate --adapter caddyfile --config %s
+  notify: Применить настройки
+- name: Включить автозапуск и запустить Caddy
+  ansible.builtin.systemd:
+    name: caddy
+    enabled: true
+    state: started
+- ansible.builtin.meta: flush_handlers
+- name: Проверить HTTPS, заголовок и содержимое ответа
+  ansible.builtin.uri:
+    url: "https://{{ domain_name }}{{ item }}"
+    return_content: true
+    validate_certs: true
+    timeout: 8
+  loop: ['/', '/health']
+  register: response
+  until: response.status == 200
+  retries: 12
+  delay: 5
+  failed_when: response.x_group | default('') != group_id or ('Hello world!' if item == '/' else 'OK') not in response.content | default('')

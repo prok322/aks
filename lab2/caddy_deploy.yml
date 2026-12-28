@@ -1,0 +1,6 @@
+---
+- name: Развёртывание Caddy
+  hosts: my_servers
+  gather_facts: false
+  roles:
+    - caddy_deploy

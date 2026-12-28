@@ -1,0 +1,52 @@
+---
+- name: Создание, проверка, изменение и удаление файла
+  hosts: my_servers
+  gather_facts: false
+  vars:
+    lab_file: "{{ playbook_dir }}/test.txt"
+  tasks:
+    - name: Проверить путь до записи
+      ansible.builtin.stat:
+        path: "{{ lab_file }}"
+      register: before
+    - name: Остановиться, если путь занят
+      ansible.builtin.assert:
+        that: not before.stat.exists
+    - name: Создать файл с исходным содержимым
+      ansible.builtin.copy:
+        dest: "{{ lab_file }}"
+        content: "initial content\n"
+        mode: '0644'
+    - name: Прочитать исходное содержимое
+      ansible.builtin.slurp:
+        src: "{{ lab_file }}"
+      register: initial_file
+    - name: Проверить исходное содержимое
+      ansible.builtin.assert:
+        that: initial_file.content | b64decode == 'initial content\n'
+    - name: Изменить содержимое файла
+      ansible.builtin.copy:
+        dest: "{{ lab_file }}"
+        content: "K3339 - updated\n"
+        mode: '0644'
+    - name: Прочитать изменённое содержимое
+      ansible.builtin.slurp:
+        src: "{{ lab_file }}"
+      register: updated_file
+    - name: Проверить изменённое содержимое
+      ansible.builtin.assert:
+        that: updated_file.content | b64decode == 'K3339 - updated\n'
+    - name: Показать обе версии
+      ansible.builtin.debug:
+        msg: "{{ initial_file.content | b64decode | trim }} -> {{ updated_file.content | b64decode | trim }}"
+    - name: Удалить файл
+      ansible.builtin.file:
+        path: "{{ lab_file }}"
+        state: absent
+    - name: Проверить отсутствие файла
+      ansible.builtin.stat:
+        path: "{{ lab_file }}"
+      register: removed_file
+    - name: Подтвердить удаление
+      ansible.builtin.assert:
+        that: not removed_file.stat.exists

@@ -1,0 +1,17 @@
+{{ domain_name }} {
+    root * {{ site_root }}
+    header {
+        X-Lab "AKS-02"
+        X-Group "{{ group_id }}"
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        Referrer-Policy no-referrer
+    }
+    respond /health "OK" 200
+    file_server
+    log {
+        output file {{ log_file }}
+        format json
+        level INFO
+    }
+}

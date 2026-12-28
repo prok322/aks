@@ -1,0 +1,5 @@
+---
+domain_name: prokars.duckdns.org
+site_root: /srv/aks2
+log_file: /var/log/caddy/access.json
+group_id: K3339

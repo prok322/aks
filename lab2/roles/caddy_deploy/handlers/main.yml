@@ -1,0 +1,5 @@
+---
+- name: Применить настройки
+  ansible.builtin.systemd:
+    name: caddy
+    state: reloaded
